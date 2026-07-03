@@ -1,15 +1,84 @@
 classDiagram
-    %% Replace the placeholders below with your actual classes, attributes, methods, and relationships.
-    %% Keep this file updated so it matches your final implementation.
-
-    class ClassName {
-        +type attribute
-        +method() returnType
+    class Owner {
+        +owner_id: int
+        +owner_name: string
+        +contact_info: string
+        +pets: list[Pet]
+        +add_pet(pet: Pet)
+        +get_all_tasks()
     }
 
-    class AnotherClass {
-        +type attribute
-        +method() returnType
+    class Pet {
+        +pet_id: int
+        +pet_name: string
+        +breed: string
+        +owner: Owner
+        +tasks: list[Task]
+        +add_task(task: Task)
+        +get_pending_tasks()
     }
 
-    ClassName --> AnotherClass : relationship
+    class Task {
+        +task_id: int
+        +task_name: string
+        +task_type: TaskType
+        +duration_minutes: int
+        +priority: int
+        +scheduled_time: datetime
+        +frequency: TaskFrequency
+        +status: TaskStatus
+        +pet: Pet
+        +mark_completed()
+        +get_end_time()
+    }
+
+    class Reminder {
+        +reminder_id: int
+        +task: Task
+        +pet: Pet
+        +reminder_time: datetime
+        +status: TaskStatus
+    }
+
+    class Notification {
+        +notification_id: int
+        +owner: Owner
+        +reminders: list[Reminder]
+        +message: string
+        +created_at: datetime
+        +acknowledged: bool
+    }
+
+    class Scheduler {
+        +owners: list[Owner]
+        +reminders: list[Reminder]
+        +notifications: list[Notification]
+        +add_owner(owner_name: string, contact_info: string)
+        +add_pet(owner: Owner, pet_name: string, breed: string)
+        +add_task_to_pet(pet: Pet, task_name: string, task_type: TaskType, duration_minutes: int, priority: int, scheduled_time: datetime, frequency: TaskFrequency)
+        +sort_by_time(tasks: list[Task])
+        +filter_tasks(tasks: list[Task], status: TaskStatus, pet_name: string)
+        +detect_conflicts(tasks: list[Task])
+        +mark_task_complete(task: Task)
+    }
+
+    class TaskType {
+        <<enumeration>>
+    }
+
+    class TaskFrequency {
+        <<enumeration>>
+    }
+
+    class TaskStatus {
+        <<enumeration>>
+    }
+
+    Owner "1" --> "0..*" Pet : owns
+    Pet "1" --> "0..*" Task : contains
+    Task "0..*" --> "1" Pet : belongs to
+    Scheduler "1" --> "0..*" Owner : manages
+    Scheduler "1" --> "0..*" Reminder : creates
+    Scheduler "1" --> "0..*" Notification : sends
+    Reminder --> Task
+    Notification --> Owner
