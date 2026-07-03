@@ -1,0 +1,36 @@
+classDiagram
+    class Owner {
+        +ownerId: int
+        +ownerName: string
+        +contactInfo: string
+    }
+
+    class Pet {
+        +petId: int
+        +petName: string
+        +breed: string
+    }
+
+    class Schedule {
+        +scheduleId: int
+        +walkingTime: datetime
+        +feedingTime: datetime
+        +groomingAppointment: datetime
+    }
+
+    class Reminder {
+        +reminderId: int
+        +reminderType: string
+        +reminderTime: datetime
+    }
+
+    class Notification {
+        +notificationId: int
+        +message: string
+    }
+
+    Owner "1" --> "1..*" Pet : owns
+    Pet "1" --> "1" Schedule : has
+    Schedule "1" --> "1..*" Reminder : contains
+    Reminder "1" --> "1" Notification : triggers
+    Owner "1" --> "1..*" Notification : receives
