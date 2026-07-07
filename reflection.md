@@ -10,12 +10,18 @@ frequency of doses if applicable.
 **a. Initial design**
 
 - Briefly describe your initial UML design.
+One owner can have many pets , each pet will have one daily schdule, and each schdule has different reminders, one per task.
 - What classes did you include, and what responsibilities did you assign to each?
-
+the owner class represents the owner, pet and where notifications will be sent to,pet class represents a pet and links its schdule to its respective owner,
+the schdule class contains a pets daily care schdule with specific times for each task.
 **b. Design changes**
 
 - Did your design change during implementation?
+Yes.
+
 - If yes, describe at least one change and why you made it.
+
+Created a Task class instead of hardcoding task types. Original design had three fixed fields (walking_time, feeding_time, grooming_appointment) in Schedule. The new Task class with task_type enum is flexible—users can add custom tasks like medication or enrichment without modifying the Schedule class structure.
 
 ---
 
