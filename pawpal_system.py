@@ -4,7 +4,7 @@ Implements Owner, Pet, Task, Schedule entities and Scheduler orchestration.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 from enum import Enum
 
@@ -45,9 +45,10 @@ class Task:
     duration_minutes: int
     priority: int  # 1-5, where 5 is highest priority
     scheduled_time: datetime
-    frequency: TaskFrequency = TaskFrequency.DAILY
+    frequency: TaskFrequency = TaskFrequency.ONCE
     status: TaskStatus = TaskStatus.PENDING
     completed_at: Optional[datetime] = None
+    pet: Optional['Pet'] = None
 
     def get_priority_label(self) -> str:
         """Return human-readable priority label."""
@@ -324,7 +325,7 @@ class Scheduler:
     # ============ Task Operations ============
     def add_task_to_pet(self, pet: Pet, task_name: str, task_type: TaskType,
                        duration_minutes: int, priority: int, scheduled_time: datetime,
-                       frequency: TaskFrequency = TaskFrequency.DAILY) -> Task:
+                       frequency: TaskFrequency = TaskFrequency.ONCE) -> Task:
         """Add a task to a pet."""
         task = Task(
             task_id=self._next_task_id,
@@ -333,7 +334,8 @@ class Scheduler:
             duration_minutes=duration_minutes,
             priority=priority,
             scheduled_time=scheduled_time,
-            frequency=frequency
+            frequency=frequency,
+            pet=pet
         )
         self._next_task_id += 1
         pet.add_task(task)
@@ -341,10 +343,7 @@ class Scheduler:
 
     def get_all_tasks(self) -> List[Task]:
         """Get all tasks across all pets and owners."""
-        all_tasks = []
-        for pet in self.get_all_pets():
-            all_tasks.extend(pet.tasks)
-        return all_tasks
+        return [task for pet in self.get_all_pets() for task in pet.tasks]
 
     def get_all_tasks_by_status(self, status: TaskStatus) -> List[Task]:
         """Get all tasks with a specific status across all pets."""
@@ -374,18 +373,91 @@ class Scheduler:
         """Get all tasks sorted by priority (highest first)."""
         return sorted(self.get_all_tasks(), key=lambda t: t.priority, reverse=True)
 
+    def sort_by_time(self, tasks: List[Task]) -> List[Task]:
+        """Return a list of tasks ordered from earliest to latest scheduled time.
+
+        This uses the task's scheduled_time attribute as the sorting key, which
+        makes the daily schedule easier for the owner to read.
+        """
+        return sorted(tasks, key=lambda task: task.scheduled_time)
+
+    def filter_tasks(self, tasks: List[Task], status: Optional[TaskStatus] = None,
+                     pet_name: Optional[str] = None) -> List[Task]:
+        """Filter tasks by completion status and/or pet name.
+
+        The method can be used to quickly isolate pending items, completed items,
+        or tasks associated with a specific pet.
+        """
+        filtered_tasks = tasks
+        if status is not None:
+            filtered_tasks = [task for task in filtered_tasks if task.status == status]
+        if pet_name is not None:
+            filtered_tasks = [
+                task for task in filtered_tasks
+                if task.pet is not None and task.pet.pet_name.lower() == pet_name.lower()
+            ]
+        return filtered_tasks
+
     def get_daily_schedule(self, pet: Pet) -> List[Task]:
-        """Get all tasks for a pet sorted by time (daily schedule)."""
-        return pet.get_tasks_sorted_by_time()
+        """Get all tasks for a pet sorted by time, then by priority for same-time tasks."""
+        return sorted(
+            pet.tasks,
+            key=lambda task: (task.scheduled_time, -task.priority, task.task_name)
+        )
 
     def get_total_daily_time(self, pet: Pet) -> int:
         """Calculate total time needed for all pet's pending tasks."""
         return pet.get_total_duration()
 
+    def detect_conflicts(self, tasks: List[Task]) -> List[str]:
+        """Return lightweight warnings for tasks that share the same scheduled time.
+
+        This performs a simple, readable check that helps the owner spot obvious
+        scheduling conflicts without interrupting the app flow.
+        """
+        warnings: List[str] = []
+        sorted_tasks = sorted(tasks, key=lambda task: task.scheduled_time)
+
+        for index in range(1, len(sorted_tasks)):
+            previous_task = sorted_tasks[index - 1]
+            current_task = sorted_tasks[index]
+
+            if previous_task.scheduled_time == current_task.scheduled_time:
+                pet_names = [
+                    task.pet.pet_name if task.pet is not None else "Unknown"
+                    for task in (previous_task, current_task)
+                ]
+                warnings.append(
+                    f"Warning: '{previous_task.task_name}' and '{current_task.task_name}' overlap at {current_task.scheduled_time.strftime('%I:%M %p')} for {', '.join(pet_names)}."
+                )
+
+        return warnings
+
     # ============ Task Completion ============
     def mark_task_complete(self, task: Task) -> None:
-        """Mark a task as completed."""
+        """Mark a task as completed and create the next occurrence for recurring tasks.
+
+        Daily and weekly tasks automatically generate a new pending task for the
+        next scheduled interval after the current one is completed.
+        """
         task.mark_completed()
+
+        if task.is_recurring() and task.frequency in {TaskFrequency.DAILY, TaskFrequency.WEEKLY}:
+            next_time = task.scheduled_time + timedelta(days=1 if task.frequency == TaskFrequency.DAILY else 7)
+            new_task = Task(
+                task_id=self._next_task_id,
+                task_name=task.task_name,
+                task_type=task.task_type,
+                duration_minutes=task.duration_minutes,
+                priority=task.priority,
+                scheduled_time=next_time,
+                frequency=task.frequency,
+                status=TaskStatus.PENDING,
+                pet=task.pet
+            )
+            self._next_task_id += 1
+            if task.pet is not None:
+                task.pet.add_task(new_task)
 
     def mark_task_overdue(self, task: Task) -> None:
         """Mark a task as overdue."""
@@ -428,7 +500,7 @@ class Scheduler:
             "pending": len(owner.get_pending_tasks()),
             "completed": len(owner.get_completed_tasks()),
             "overdue": len(owner.get_overdue_tasks()),
-            "high_priority": len([t for t in all_tasks if t.priority >= 4])
+            "high_priority": sum(1 for task in all_tasks if task.priority >= 4)
         }
 
     def get_pet_task_summary(self, pet: Pet) -> dict:

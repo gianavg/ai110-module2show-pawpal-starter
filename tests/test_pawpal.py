@@ -213,6 +213,148 @@ class TestTaskAddition(unittest.TestCase):
         self.assertEqual(task.priority, priority)
 
 
+class TestSchedulingOrder(unittest.TestCase):
+    """Tests for more useful scheduling order in the daily view."""
+
+    def test_same_time_tasks_are_sorted_by_priority(self):
+        """Higher-priority tasks should appear first when times are the same."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        same_time = datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+        low_priority = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Grooming",
+            task_type=TaskType.GROOMING,
+            duration_minutes=20,
+            priority=2,
+            scheduled_time=same_time
+        )
+        high_priority = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Medication",
+            task_type=TaskType.MEDICATION,
+            duration_minutes=10,
+            priority=5,
+            scheduled_time=same_time
+        )
+
+        ordered = scheduler.get_daily_schedule(pet)
+
+        self.assertEqual(ordered[0], high_priority)
+        self.assertEqual(ordered[1], low_priority)
+
+
+class TestSortingAndFiltering(unittest.TestCase):
+    """Tests for sorting tasks by time and filtering them by status or pet name."""
+
+    def setUp(self):
+        self.scheduler = Scheduler()
+        self.owner = self.scheduler.add_owner("Test Owner", "test@example.com")
+        self.pet = self.scheduler.add_pet(owner=self.owner, pet_name="Buddy", breed="Labrador")
+
+    def test_sort_by_time_orders_tasks_by_scheduled_time(self):
+        """Tasks should be sorted by their scheduled_time from earliest to latest."""
+        later = self.scheduler.add_task_to_pet(
+            pet=self.pet,
+            task_name="Evening Feed",
+            task_type=TaskType.FEEDING,
+            duration_minutes=15,
+            priority=5,
+            scheduled_time=datetime.now().replace(hour=19, minute=0, second=0, microsecond=0)
+        )
+        earlier = self.scheduler.add_task_to_pet(
+            pet=self.pet,
+            task_name="Morning Walk",
+            task_type=TaskType.WALKING,
+            duration_minutes=30,
+            priority=4,
+            scheduled_time=datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
+        )
+
+        ordered = self.scheduler.sort_by_time(self.pet.tasks)
+
+        self.assertEqual(ordered[0], earlier)
+        self.assertEqual(ordered[1], later)
+
+    def test_filter_tasks_by_status_and_pet_name(self):
+        """Filtering should support status and pet-name based selection."""
+        completed_task = self.scheduler.add_task_to_pet(
+            pet=self.pet,
+            task_name="Medication",
+            task_type=TaskType.MEDICATION,
+            duration_minutes=10,
+            priority=5,
+            scheduled_time=datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+        )
+        pending_task = self.scheduler.add_task_to_pet(
+            pet=self.pet,
+            task_name="Brushing",
+            task_type=TaskType.GROOMING,
+            duration_minutes=15,
+            priority=2,
+            scheduled_time=datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+        )
+        self.scheduler.mark_task_complete(completed_task)
+
+        filtered_by_status = self.scheduler.filter_tasks(self.pet.tasks, status=TaskStatus.COMPLETED)
+        filtered_by_pet = self.scheduler.filter_tasks(self.pet.tasks, pet_name="Buddy")
+
+        self.assertEqual(filtered_by_status, [completed_task])
+        self.assertEqual(filtered_by_pet, [completed_task, pending_task])
+
+
+class TestRecurringTasks(unittest.TestCase):
+    """Tests that completing recurring tasks creates the next occurrence."""
+
+    def test_daily_task_creates_next_day_instance(self):
+        """Completing a daily task should add a new pending task for the next day."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        original = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Breakfast",
+            task_type=TaskType.FEEDING,
+            duration_minutes=10,
+            priority=5,
+            scheduled_time=datetime.now().replace(hour=8, minute=0, second=0, microsecond=0),
+            frequency=TaskFrequency.DAILY
+        )
+
+        scheduler.mark_task_complete(original)
+
+        pending_tasks = [task for task in pet.tasks if task.status == TaskStatus.PENDING]
+        self.assertEqual(len(pending_tasks), 1)
+        self.assertEqual(pending_tasks[0].task_name, "Breakfast")
+        self.assertEqual(pending_tasks[0].frequency, TaskFrequency.DAILY)
+        self.assertEqual(pending_tasks[0].scheduled_time.date(), (original.completed_at + timedelta(days=1)).date())
+
+    def test_weekly_task_creates_next_week_instance(self):
+        """Completing a weekly task should add a new pending task for the next week."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        original = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Grooming",
+            task_type=TaskType.GROOMING,
+            duration_minutes=20,
+            priority=3,
+            scheduled_time=datetime.now().replace(hour=10, minute=0, second=0, microsecond=0),
+            frequency=TaskFrequency.WEEKLY
+        )
+
+        scheduler.mark_task_complete(original)
+
+        pending_tasks = [task for task in pet.tasks if task.status == TaskStatus.PENDING]
+        self.assertEqual(len(pending_tasks), 1)
+        self.assertEqual(pending_tasks[0].scheduled_time.date(), (original.completed_at + timedelta(days=7)).date())
+
+
 class TestIntegration(unittest.TestCase):
     """Integration tests combining Task and Pet functionality."""
     

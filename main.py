@@ -121,6 +121,49 @@ def main():
     )
     print(f"  ✓ {feeding_evening}\n")
     
+    # ============ Add a few tasks out of order to demonstrate sorting ============
+    late_task = scheduler.add_task_to_pet(
+        pet=pet1,
+        task_name="Evening Checkup",
+        task_type=TaskType.CUSTOM,
+        duration_minutes=10,
+        priority=3,
+        scheduled_time=today.replace(hour=20, minute=0, second=0, microsecond=0),
+        frequency=TaskFrequency.ONCE
+    )
+    early_task = scheduler.add_task_to_pet(
+        pet=pet1,
+        task_name="Midday Snack",
+        task_type=TaskType.FEEDING,
+        duration_minutes=5,
+        priority=4,
+        scheduled_time=today.replace(hour=12, minute=15, second=0, microsecond=0),
+        frequency=TaskFrequency.DAILY
+    )
+
+    # Complete one task so filtering has a visible result
+    scheduler.mark_task_complete(early_task)
+
+    # ============ Add conflicting tasks to demonstrate warning detection ============
+    conflict_task_1 = scheduler.add_task_to_pet(
+        pet=pet1,
+        task_name="Medication Check",
+        task_type=TaskType.MEDICATION,
+        duration_minutes=10,
+        priority=5,
+        scheduled_time=today.replace(hour=8, minute=0, second=0, microsecond=0),
+        frequency=TaskFrequency.ONCE
+    )
+    conflict_task_2 = scheduler.add_task_to_pet(
+        pet=pet2,
+        task_name="Vet Reminder",
+        task_type=TaskType.CUSTOM,
+        duration_minutes=15,
+        priority=4,
+        scheduled_time=today.replace(hour=8, minute=0, second=0, microsecond=0),
+        frequency=TaskFrequency.ONCE
+    )
+
     # ============ Display Today's Schedule ============
     print("\n" + "="*60)
     print("📅 TODAY'S PET CARE SCHEDULE")
@@ -151,8 +194,32 @@ def main():
             priority_indicator = "🔴" if task.priority >= 4 else "🟡" if task.priority == 3 else "🟢"
             print(f"  {priority_indicator} {time_str}-{end_time} | {task.task_name} ({task.duration_minutes}min) - {task.task_type.value}")
         print()
+
+    # ============ Demonstrate sorting and filtering ============
+    print("="*60)
+    print("🧠 SORTING & FILTERING DEMO")
+    print("="*60)
+    print("Sorted by time:")
+    for task in scheduler.sort_by_time(pet1.tasks):
+        print(f"  - {task.task_name}: {task.scheduled_time.strftime('%I:%M %p')}")
+
+    print("\nFiltered to completed tasks:")
+    for task in scheduler.filter_tasks(pet1.tasks, status=TaskStatus.COMPLETED):
+        print(f"  - {task.task_name} ({task.status.value})")
+
+    print("\nFiltered to tasks for Max:")
+    for task in scheduler.filter_tasks(pet1.tasks, pet_name="Max"):
+        print(f"  - {task.task_name}")
+    print()
     
     # ============ Display System Statistics ============
+    print("="*60)
+    print("⚠️  CONFLICT CHECK")
+    print("="*60)
+    for warning in scheduler.detect_conflicts(scheduler.get_all_tasks()):
+        print(warning)
+    print()
+
     print("="*60)
     print("📊 SYSTEM STATISTICS")
     print("="*60)

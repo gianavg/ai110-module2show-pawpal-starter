@@ -32,7 +32,7 @@ Time and priority were the most important because they directly affect whether a
 **b. Tradeoffs**
 
 - Describe one tradeoff your scheduler makes.
-The scheduler currently detects conflicts when two tasks share the exact same scheduled time, but it does not yet check for overlapping durations across different start times.
+The scheduler currently detects conflicts when two tasks share the exact same scheduled time, but it does not yet check for overlapping durations across different start times. This keeps the logic lightweight and easy to understand, which is helpful for a simple pet-care app.
 - Why is that tradeoff reasonable for this scenario?
 For this project, exact-time conflicts are the most common and most visible issue for the owner, so warning about those first is a practical choice. Checking full overlap ranges would add more complexity and may be more useful once the app grows to support longer or more detailed schedules.
 
