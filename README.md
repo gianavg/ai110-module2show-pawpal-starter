@@ -109,19 +109,29 @@ Total Daily Time Required: 130 minutes
 
 ## 🧪 Testing PawPal+
 
-```bash
-# Run the full test suite:
-pytest
+Run the automated test suite with:
 
-# Run with coverage:
-pytest --cov
+```bash
+python -m pytest
 ```
+
+These tests cover the core PawPal+ behaviors, including task creation, daily schedule ordering, conflict detection for same-time tasks, and recurring task progression.
 
 Sample test output:
 
+```text
+============================= test session starts =============================
+platform win32 -- Python 3.14.6, pytest-9.1.1, pluggy-4.14.0
+rootdir: C:\Users\gigil\OneDrive\code path\ai110-module2show-pawpal-starter-main
+plugins: anyio-4.14.0
+collected 20 items
+
+tests\test_pawpal.py ....................                                [100%]
+
+============================= 20 passed in 0.15s ==============================
 ```
-# Paste your pytest output here
-```
+
+Confidence Level: ★★★★★ (5/5 stars)
 
 ## 📐 Smarter Scheduling
 

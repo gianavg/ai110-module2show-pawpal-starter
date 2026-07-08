@@ -355,6 +355,96 @@ class TestRecurringTasks(unittest.TestCase):
         self.assertEqual(pending_tasks[0].scheduled_time.date(), (original.completed_at + timedelta(days=7)).date())
 
 
+class TestFocusedScenarios(unittest.TestCase):
+    """A small set of end-to-end tests for the most important behaviors."""
+
+    def test_daily_schedule_orders_tasks_by_time(self):
+        """A normal daily setup should produce a clear chronological schedule."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Evening Feed",
+            task_type=TaskType.FEEDING,
+            duration_minutes=15,
+            priority=5,
+            scheduled_time=datetime.now().replace(hour=19, minute=0, second=0, microsecond=0)
+        )
+        scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Morning Walk",
+            task_type=TaskType.WALKING,
+            duration_minutes=30,
+            priority=4,
+            scheduled_time=datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
+        )
+        scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Afternoon Play",
+            task_type=TaskType.ENRICHMENT,
+            duration_minutes=20,
+            priority=3,
+            scheduled_time=datetime.now().replace(hour=15, minute=0, second=0, microsecond=0)
+        )
+
+        ordered = scheduler.get_daily_schedule(pet)
+        self.assertEqual([task.task_name for task in ordered], ["Morning Walk", "Afternoon Play", "Evening Feed"])
+        self.assertEqual(pet.get_task_count(), 3)
+
+    def test_same_time_tasks_generate_conflict_warning(self):
+        """Tasks scheduled at the same time should be treated as a conflict."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        same_time = datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+        scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Medication",
+            task_type=TaskType.MEDICATION,
+            duration_minutes=10,
+            priority=5,
+            scheduled_time=same_time
+        )
+        scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Grooming",
+            task_type=TaskType.GROOMING,
+            duration_minutes=20,
+            priority=2,
+            scheduled_time=same_time
+        )
+
+        warnings = scheduler.detect_conflicts(pet.tasks)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("overlap", warnings[0])
+
+    def test_recurring_daily_task_creates_next_pending_instance(self):
+        """Completing a recurring daily task should create the next pending occurrence."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        original = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Breakfast",
+            task_type=TaskType.FEEDING,
+            duration_minutes=10,
+            priority=5,
+            scheduled_time=datetime.now().replace(hour=8, minute=0, second=0, microsecond=0),
+            frequency=TaskFrequency.DAILY
+        )
+
+        scheduler.mark_task_complete(original)
+
+        pending_tasks = [task for task in pet.tasks if task.status == TaskStatus.PENDING]
+        self.assertEqual(len(pending_tasks), 1)
+        self.assertEqual(pending_tasks[0].task_name, "Breakfast")
+        self.assertEqual(pending_tasks[0].scheduled_time, original.scheduled_time + timedelta(days=1))
+
+
 class TestIntegration(unittest.TestCase):
     """Integration tests combining Task and Pet functionality."""
     
