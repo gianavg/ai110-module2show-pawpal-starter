@@ -5,7 +5,15 @@ classDiagram
         +contact_info: string
         +pets: list[Pet]
         +add_pet(pet: Pet)
+        +remove_pet(pet_id: int)
+        +get_pet(pet_id: int)
         +get_all_tasks()
+        +get_all_tasks_by_status(status: TaskStatus)
+        +get_pending_tasks()
+        +get_overdue_tasks()
+        +get_completed_tasks()
+        +get_pet_count()
+        +is_contact_valid()
     }
 
     class Pet {
@@ -15,7 +23,22 @@ classDiagram
         +owner: Owner
         +tasks: list[Task]
         +add_task(task: Task)
+        +remove_task(task_id: int)
+        +get_task(task_id: int)
+        +get_tasks_by_type(task_type: TaskType)
+        +get_tasks_by_status(status: TaskStatus)
         +get_pending_tasks()
+        +get_completed_tasks()
+        +get_overdue_tasks()
+        +get_high_priority_tasks()
+        +get_tasks_sorted_by_time()
+        +get_tasks_sorted_by_priority()
+        +get_total_duration()
+        +get_task_count()
+        +is_task_list_empty()
+        +get_full_name()
+        +is_owner_assigned()
+        +mark_all_tasks_complete()
     }
 
     class Task {
@@ -27,8 +50,13 @@ classDiagram
         +scheduled_time: datetime
         +frequency: TaskFrequency
         +status: TaskStatus
+        +completed_at: datetime
         +pet: Pet
+        +get_priority_label()
+        +is_overdue(current_time: datetime)
         +mark_completed()
+        +mark_overdue()
+        +is_recurring()
         +get_end_time()
     }
 
@@ -38,6 +66,7 @@ classDiagram
         +pet: Pet
         +reminder_time: datetime
         +status: TaskStatus
+        +sent_at: datetime
     }
 
     class Notification {
@@ -54,12 +83,32 @@ classDiagram
         +reminders: list[Reminder]
         +notifications: list[Notification]
         +add_owner(owner_name: string, contact_info: string)
+        +get_owner(owner_id: int)
+        +get_all_owners()
         +add_pet(owner: Owner, pet_name: string, breed: string)
+        +get_pet(pet_id: int)
+        +get_all_pets()
         +add_task_to_pet(pet: Pet, task_name: string, task_type: TaskType, duration_minutes: int, priority: int, scheduled_time: datetime, frequency: TaskFrequency)
+        +get_all_tasks()
+        +get_all_tasks_by_status(status: TaskStatus)
+        +get_pending_tasks()
+        +get_overdue_tasks()
+        +get_completed_tasks()
+        +get_high_priority_tasks()
+        +get_tasks_sorted_by_time()
+        +get_tasks_sorted_by_priority()
         +sort_by_time(tasks: list[Task])
-        +filter_tasks(tasks: list[Task], status: TaskStatus, pet_name: string)
+        +filter_tasks(tasks: list[Task], status: TaskStatus = None, pet_name: string = None)
+        +get_daily_schedule(pet: Pet)
+        +get_total_daily_time(pet: Pet)
         +detect_conflicts(tasks: list[Task])
         +mark_task_complete(task: Task)
+        +mark_task_overdue(task: Task)
+        +update_overdue_tasks(current_time: datetime)
+        +create_reminder(task: Task, pet: Pet, reminder_time: datetime)
+        +get_due_reminders(current_time: datetime)
+        +get_owner_task_summary(owner: Owner)
+        +get_pet_task_summary(pet: Pet)
     }
 
     class TaskType {

@@ -36,7 +36,7 @@ class TaskStatus(Enum):
     SKIPPED = "skipped"
 
 
-@dataclass
+@dataclass(eq=False)
 class Task:
     """Represents a single activity (description, time, frequency, completion status)."""
     task_id: int
@@ -82,7 +82,7 @@ class Task:
         return f"{self.task_name} ({self.task_type.value}) - {self.scheduled_time.strftime('%I:%M %p')} [{self.get_priority_label()}] ({self.status.value})"
 
 
-@dataclass
+@dataclass(eq=False)
 class Owner:
     """Manages a pet owner and multiple pets."""
     owner_id: int
@@ -145,7 +145,7 @@ class Owner:
         return f"{self.owner_name} ({self.contact_info}) - {self.get_pet_count()} pet(s)"
 
 
-@dataclass
+@dataclass(eq=False)
 class Pet:
     """Stores pet details and a list of tasks."""
     pet_id: int
@@ -235,7 +235,7 @@ class Pet:
         return f"{self.pet_name} ({self.breed}) - Owner: {owner_name} ({self.get_task_count()} tasks)"
 
 
-@dataclass
+@dataclass(eq=False)
 class Reminder:
     """Represents a reminder for a specific task."""
     reminder_id: int
@@ -246,7 +246,7 @@ class Reminder:
     sent_at: Optional[datetime] = None
 
 
-@dataclass
+@dataclass(eq=False)
 class Notification:
     """Represents a notification sent to an owner."""
     notification_id: int

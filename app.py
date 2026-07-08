@@ -25,46 +25,26 @@ def initialize_session_state():
     if "tasks" not in st.session_state:
         st.session_state.tasks = []
 
+
+def sync_pets_from_scheduler():
+    """Keep the UI pet list aligned with the scheduler's live pet objects."""
+    if "scheduler" in st.session_state:
+        st.session_state.pets = list(st.session_state.scheduler.get_all_pets())
+
 # Call initialization
 initialize_session_state()
+sync_pets_from_scheduler()
 
 st.title("🐾 PawPal+")
 
 st.markdown(
     """
-Welcome to the PawPal+ starter app.
-
-This file is intentionally thin. It gives you a working Streamlit app so you can start quickly,
-but **it does not implement the project logic**. Your job is to design the system and build it.
-
-Use this app as your interactive demo once your backend classes/functions exist.
+Welcome to PawPal+, your simple pet-care planning assistant.
+Create an owner profile, add your pets, and build a clear daily schedule with confidence.
 """
 )
 
-with st.expander("Scenario", expanded=True):
-    st.markdown(
-        """
-**PawPal+** is a pet care planning assistant. It helps a pet owner plan care tasks
-for their pet(s) based on constraints like time, priority, and preferences.
 
-You will design and implement the scheduling logic and connect it to this Streamlit UI.
-"""
-    )
-
-with st.expander("What you need to build", expanded=True):
-    st.markdown(
-        """
-At minimum, your system should:
-- Represent pet care tasks (what needs to happen, how long it takes, priority)
-- Represent the pet and the owner (basic info and preferences)
-- Build a plan/schedule for a day that chooses and orders tasks based on constraints
-- Explain the plan (why each task was chosen and when it happens)
-"""
-    )
-
-st.divider()
-
-st.subheader("Quick Demo Inputs (UI only)")
 
 # Display current owner from session state
 st.write(f"**Current Owner:** {st.session_state.owner.owner_name}")
@@ -85,7 +65,7 @@ st.divider()
 
 # ============ ADD PET SECTION ============
 st.subheader("🐶 Add a Pet")
-st.caption("Add a new pet to the owner's profile. Uses `Scheduler.add_pet()`")
+st.caption("Add a new pet to the owner's profile and start building their care plan.")
 
 col1, col2, col3 = st.columns(3)
 with col1:
@@ -102,9 +82,8 @@ if st.button("Add Pet", key="add_pet_btn"):
         pet_name=pet_name,
         breed=breed
     )
-    st.session_state.pets.append(new_pet)
+    sync_pets_from_scheduler()
     st.success(f"✅ Added {new_pet.get_full_name()} to {st.session_state.owner.owner_name}'s pets!")
-
 # Display all pets
 if st.session_state.pets:
     st.write(f"**Pets ({len(st.session_state.pets)} total):**")
@@ -123,9 +102,11 @@ st.divider()
 
 # ============ ADD TASK SECTION ============
 st.subheader("📋 Schedule Tasks")
-st.caption("Add tasks to a pet's daily schedule. Uses `Scheduler.add_task_to_pet()`")
+st.caption("Plan walks, meals, grooming, and other care tasks for the day.")
 
 if st.session_state.pets:
+    sync_pets_from_scheduler()
+
     # Select which pet to add task to
     selected_pet = st.selectbox(
         "Select pet for task",
@@ -134,48 +115,54 @@ if st.session_state.pets:
         key="pet_select"
     )
     
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        task_title = st.text_input("Task name", value="Morning Walk", key="task_name_input")
-    with col2:
-        task_type = st.selectbox(
-            "Task type",
-            [TaskType.WALKING, TaskType.FEEDING, TaskType.GROOMING, TaskType.MEDICATION, TaskType.ENRICHMENT],
-            key="task_type_input"
-        )
-    with col3:
-        duration = st.number_input("Duration (min)", min_value=5, max_value=240, value=30, key="duration_input")
-    with col4:
-        priority = st.slider("Priority", 1, 5, 3, key="priority_input")
-    
-    # Time picker for task
-    task_time = st.time_input("Scheduled time", value=None, key="time_input")
-    
-    if st.button("Add Task", key="add_task_btn"):
-        if task_time is None:
-            st.error("Please select a time for the task")
-        else:
-            # Create a datetime object for today at the selected time
-            from datetime import datetime, time
-            now = datetime.now()
-            scheduled_time = now.replace(hour=task_time.hour, minute=task_time.minute, second=0)
-            
-            # Call Scheduler.add_task_to_pet() - adds task to pet
-            new_task = st.session_state.scheduler.add_task_to_pet(
-                pet=selected_pet,
-                task_name=task_title,
-                task_type=task_type,
-                duration_minutes=int(duration),
-                priority=priority,
-                scheduled_time=scheduled_time
+    with st.form("task_form", clear_on_submit=True):
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            task_title = st.text_input("Task name", value="", key="task_name_input")
+        with col2:
+            task_type = st.selectbox(
+                "Task type",
+                [TaskType.WALKING, TaskType.FEEDING, TaskType.GROOMING, TaskType.MEDICATION, TaskType.ENRICHMENT],
+                key="task_type_input"
             )
-            st.success(f"✅ Task '{task_title}' added to {selected_pet.pet_name}'s schedule!")
+        with col3:
+            duration = st.number_input("Duration (min)", min_value=5, max_value=240, value=30, key="duration_input")
+        with col4:
+            priority = st.slider("Priority", 1, 5, 3, key="priority_input")
+
+        task_time = st.time_input("Scheduled time", value=None, key="time_input")
+        submitted = st.form_submit_button("Add Task", use_container_width=True)
+
+        if submitted:
+            if task_time is None:
+                st.error("Please select a time for the task")
+            else:
+                now = datetime.now()
+                scheduled_time = now.replace(hour=task_time.hour, minute=task_time.minute, second=0, microsecond=0)
+
+                new_task = st.session_state.scheduler.add_task_to_pet(
+                    pet=selected_pet,
+                    task_name=task_title,
+                    task_type=task_type,
+                    duration_minutes=int(duration),
+                    priority=priority,
+                    scheduled_time=scheduled_time
+                )
+                sync_pets_from_scheduler()
+                selected_pet = next(
+                    pet for pet in st.session_state.pets
+                    if pet.pet_id == selected_pet.pet_id
+                )
+                st.success(f"✅ Task '{task_title}' added to {selected_pet.pet_name}'s schedule!")
     
     # Display tasks for selected pet
     st.write(f"**Tasks for {selected_pet.get_full_name()}:**")
     if selected_pet.get_task_count() > 0:
+        sorted_tasks = st.session_state.scheduler.sort_by_time(selected_pet.tasks)
+        pending_tasks = st.session_state.scheduler.filter_tasks(sorted_tasks, status=TaskStatus.PENDING)
+
         tasks_data = []
-        for task in selected_pet.get_tasks_sorted_by_time():
+        for task in pending_tasks:
             tasks_data.append({
                 "Time": task.scheduled_time.strftime("%I:%M %p"),
                 "Task": task.task_name,
@@ -184,7 +171,17 @@ if st.session_state.pets:
                 "Priority": task.get_priority_label(),
                 "Status": task.status.value
             })
-        st.dataframe(tasks_data, use_container_width=True)
+
+        if tasks_data:
+            st.table(tasks_data)
+        else:
+            st.info("All tasks for this pet are completed.")
+
+        conflicts = st.session_state.scheduler.detect_conflicts(selected_pet.tasks)
+        if conflicts:
+            st.warning("⚠️ Scheduling conflicts detected")
+            for warning in conflicts:
+                st.write(f"- {warning}")
     else:
         st.info(f"No tasks yet. Add one above for {selected_pet.pet_name}!")
 else:
@@ -196,6 +193,7 @@ st.subheader("Build Schedule")
 st.caption("Generate a daily plan from the owner's pets and tasks.")
 
 if st.button("Generate schedule", key="generate_btn"):
+    sync_pets_from_scheduler()
     if not st.session_state.pets:
         st.error("❌ No pets yet. Add a pet first!")
     elif all(pet.get_task_count() == 0 for pet in st.session_state.pets):
@@ -231,10 +229,20 @@ if st.button("Generate schedule", key="generate_btn"):
                     st.write(f"**High Priority:** {pet_summary['high_priority']}")
                 
                 # Show tasks in order
-                daily_schedule = st.session_state.scheduler.get_daily_schedule(pet)
-                if daily_schedule:
+                sorted_tasks = st.session_state.scheduler.sort_by_time(pet.tasks)
+                pending_tasks = st.session_state.scheduler.filter_tasks(sorted_tasks, status=TaskStatus.PENDING)
+
+                conflicts = st.session_state.scheduler.detect_conflicts(pet.tasks)
+                if conflicts:
+                    st.warning("⚠️ Scheduling conflicts detected")
+                    for warning in conflicts:
+                        st.write(f"- {warning}")
+                else:
+                    st.success("No scheduling conflicts detected.")
+
+                if pending_tasks:
                     schedule_data = []
-                    for task in daily_schedule:
+                    for task in pending_tasks:
                         schedule_data.append({
                             "⏰ Time": task.scheduled_time.strftime("%I:%M %p"),
                             "Task": task.task_name,
@@ -243,9 +251,9 @@ if st.button("Generate schedule", key="generate_btn"):
                             "Priority": task.get_priority_label(),
                             "Status": "✅" if task.status == TaskStatus.COMPLETED else "⏳"
                         })
-                    st.dataframe(schedule_data, use_container_width=True)
+                    st.table(schedule_data)
                 else:
-                    st.info("No tasks scheduled")
+                    st.info("No pending tasks scheduled")
 
 st.divider()
 

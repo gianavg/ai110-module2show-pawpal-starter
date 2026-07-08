@@ -393,6 +393,24 @@ class TestFocusedScenarios(unittest.TestCase):
         self.assertEqual([task.task_name for task in ordered], ["Morning Walk", "Afternoon Play", "Evening Feed"])
         self.assertEqual(pet.get_task_count(), 3)
 
+    def test_earlier_today_task_is_added_as_pending(self):
+        """A task scheduled for an earlier time today should still be added successfully."""
+        scheduler = Scheduler()
+        owner = scheduler.add_owner("Test Owner", "test@example.com")
+        pet = scheduler.add_pet(owner=owner, pet_name="Buddy", breed="Labrador")
+
+        past_time = datetime.now() - timedelta(minutes=10)
+        task = scheduler.add_task_to_pet(
+            pet=pet,
+            task_name="Late Task",
+            task_type=TaskType.FEEDING,
+            duration_minutes=10,
+            priority=3,
+            scheduled_time=past_time
+        )
+
+        self.assertEqual(task.status, TaskStatus.PENDING)
+
     def test_same_time_tasks_generate_conflict_warning(self):
         """Tasks scheduled at the same time should be treated as a conflict."""
         scheduler = Scheduler()
